@@ -1,0 +1,3 @@
+frame 84 84
+anchor 42 83
+frames idle0 idle1 ready alert win fail0 fail1

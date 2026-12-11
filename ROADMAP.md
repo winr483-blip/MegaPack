@@ -16,8 +16,9 @@
 - [x] 0.2 RagnarokClasses на GitHub: ветки `healer-slice` и `classes-night-audit` отправлены, плюс коммит `36711f3` с отладочным `sceneshots` (2026-12-11). В master не влиты, это веха 1.1
 - [~] 0.3 RagnarokFargoDLC: разобрано 2026-12-11.
   - Неотправленный коммит `9a83aa5` на ветке `claude/sots-bereft-balance`: баланс SOTS по аудиту Bereft Souls за переключателями конфига, 515 строк. Отправить ветку (не вливать)
-  - **Арт только в незакоммиченных папках worktree** (~360 МБ, 1229 файлов, копий нигде нет): `healer_ui_probe` ×2, `rogue_style_probe`, `warrior_style_probe` (v3–v7, пергамент), `cutscene_probe` (269 МБ рендеров). Скопировать в архив вне worktree
-  - Остальные worktree своих коммитов и файлов не содержат; удалять только после архивации их сессий
+  - [x] Арт из пяти worktree (~360 МБ, 1229 файлов) скопирован в `art/`, сверен побайтно; путь в `export_healer_hud.py` исправлен (`b8086f8`, не отправлен)
+  - [ ] Удалить старые worktree. **Не трогать:** `serene-gagarin` и `ragnarok-mage-rework` (живые сессии), ветку `claude/sots-bereft-balance` (коммит не отправлен и не влит)
+  - [ ] Резервная копия картинок из `art/` вне ноутбука (в git их нет)
 - [ ] 0.4 RagnarokFargoBridge положить под git
 - [ ] 0.5 Обновить версии в MODS.md по текущим `.tmod` (сейчас версии от 2026-11-28)
 

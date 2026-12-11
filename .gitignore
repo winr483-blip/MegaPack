@@ -1,0 +1,10 @@
+# Art media: kept on disk in art/, not in git (about 360 MB). Scripts, notes and pages are committed.
+art/**/*.png
+art/**/*.gif
+art/**/*.mp4
+art/**/*.webp
+art/**/*.jpg
+art/**/*.wav
+art/**/*.npy
+__pycache__/
+*.pyc
