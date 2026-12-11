@@ -18,6 +18,7 @@
   - Неотправленный коммит `9a83aa5` на ветке `claude/sots-bereft-balance`: баланс SOTS по аудиту Bereft Souls за переключателями конфига, 515 строк. Отправить ветку (не вливать)
   - [x] Арт из пяти worktree (~360 МБ, 1229 файлов) скопирован в `art/`, сверен побайтно; путь в `export_healer_hud.py` исправлен (`b8086f8`, не отправлен)
   - [x] Удалены 9 старых worktree, 6 их чатов архивированы (2026-12-11). Все ветки на месте; коммит Bereft есть на `claude/sots-bereft-balance` и `backup/sots-bereft-balance` (не отправлен, не влит). Остались: `serene-gagarin`, `ragnarok-mage-rework`, `dreamy-kowalevski`, штабной чат и две копии Kilo
+  - [x] Ветка `claude/sots-bereft-balance` и коммит `b8086f8` классов отправлены на GitHub (2026-12-11)
   - [ ] Резервная копия картинок из `art/` вне ноутбука (в git их нет)
 - [ ] 0.4 RagnarokFargoBridge положить под git
 - [ ] 0.5 Обновить версии в MODS.md по текущим `.tmod` (сейчас версии от 2026-11-28)
