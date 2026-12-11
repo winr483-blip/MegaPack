@@ -1,0 +1,6 @@
+displayName = Ragnarok - Fargo's Souls Bridge
+author = Local integration
+version = 0.1
+modReferences = FargowiltasSouls
+weakReferences = InfernalEclipseAPI, FargowiltasCrossmod
+sortAfter = InfernalEclipseAPI, FargowiltasSouls, FargowiltasCrossmod
