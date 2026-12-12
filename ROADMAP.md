@@ -159,6 +159,15 @@
 - [ ] 3.3 Разобрать только их (декомпиляция, профилирование), правки через свой патч-мод
 - [ ] 3.4 Убрать мусор из лога: 74 предупреждения RogueExpansion, конфликты хуков InfernalEclipseAPI / Daybreak / WHummus, ошибки шейдеров PrettyRarities, исключение SOTS ← InfernalEclipseAPI
 - [ ] 3.5 Решить по дублям и лишнему (Nitrate и NotQuiteNitrate, отладочные DragonLens и HEROsMod в игровой сборке, PackBuilder)
+- [ ] 3.6 **InfernalEclipseAPI иногда роняет загрузку Calamity** (2 из ~12 запусков сервера 2026-12-12, со Spirit и без него; в клиенте не проверяли). После сбоя tML сам выключает Calamity и зависимые моды в `enabled.json`. Выдержка из лога (`RelicsHome\ieor_load_failure.log`, строки 1471–1503):
+  ```
+  [15:12:24.235] [WARN] Silently Caught Exception: System.NullReferenceException
+    at InfernalEclipseAPI.Content.DifficultyOverrides.SecretsOfTheShadows.SOTSBossStatScaling.SetDefaults(NPC entity)
+       SOTSBossStatScaling.cs:line 50
+    at CalamityMod.NPCs.Astral.Twinkler.SetDefaults()  Twinkler.cs:line 22
+  [15:12:24.904] [INFO] Disabling Mod: CalamityMod
+  ```
+  Чинить своим патчем (защита от null в `SOTSBossStatScaling.SetDefaults` во время настройки контента) или проверить обновление IEoR.
 
 ## Этап 4. Визуал
 
