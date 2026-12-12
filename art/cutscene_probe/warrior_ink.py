@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 sys.dont_write_bytecode = True
-PROBE = r'C:\Projects\RagnarokFargoDLC\.claude\worktrees\warrior-style-probe-v3-971f82\art\warrior_style_probe\v3\src'
+PROBE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'warrior_style_probe', 'v3', 'src')
 sys.path.append(PROBE)
 
 import ink  # noqa: E402

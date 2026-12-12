@@ -8,3 +8,6 @@ art/**/*.wav
 art/**/*.npy
 __pycache__/
 *.pyc
+
+# local tools and extracted game files for the cutscene mock-ups
+art/cutscene_probe/_cache/

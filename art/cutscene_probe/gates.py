@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 
 sys.dont_write_bytecode = True
-sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'warrior-style-probe-v3-971f82', 'art', 'warrior_style_probe', 'v3', 'src'))
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'warrior_style_probe', 'v3', 'src'))
 import anim  # noqa: E402  (the fast Canvas.mask and the figure rig on the path)
 from anim import F, Xf, alive_pose, font, text_mask  # noqa: E402
 from lib import Canvas, sweep  # noqa: E402

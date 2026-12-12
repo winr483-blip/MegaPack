@@ -1,6 +1,7 @@
 """The warrior: ink on smoked parchment, the art already approved for the class (the scroll, the school pictures, the
 swordsman of the "Sword of Light" cutscene). Plain words."""
 import math
+import os
 import sys
 
 import numpy as np
@@ -10,7 +11,7 @@ import gametex as G
 import stage as S
 from stage import W, H, blit, text, clamp, smooth, prog
 
-PROBE = r'C:\Projects\RagnarokFargoDLC\.claude\worktrees\warrior-style-probe-v3-971f82\art\warrior_style_probe\v3\src'
+PROBE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'warrior_style_probe', 'v3', 'src')
 sys.path.append(PROBE)
 from lib import Canvas, Xf, render_figure  # noqa: E402
 import figures as F  # noqa: E402
