@@ -1,0 +1,4 @@
+displayName = Zz World Census (dev)
+author = dev
+version = 0.1
+sortAfter = CalamityMod, ThoriumMod, SOTS, CalamityRelics, CalamityLostContent, SpiritReforged, SubworldLibrary
