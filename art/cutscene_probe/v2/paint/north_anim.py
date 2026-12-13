@@ -8,10 +8,10 @@ from north_compose import *
 FPS, T = 24, 6.0
 M0 = 16                                         # margin hidden by the crop, eats the parallax shift
 DEPTH = dict(sky=0.03, mountains=0.08, forest_far=0.2, forest_mid=0.4, eyes=0.4, fog_base=0.45, ground=0.6,
-             walls=0.6, beams=0.6, figure=0.6, fire=0.6, stub=0.6, props=0.6, trees_near=1.3)
+             walls=0.6, beams=0.6, figure=0.6, fire=0.6, stub=0.6, props=0.6, fore=0.6, drift=0.6, sword=0.6, grass=0.6, bank=0.42, holes=0.6, jambs=0.6, trees_near=1.3)
 OUT_, L = compose()
-ORDER = ("sky", "mountains", "forest_far", "forest_mid", "eyes", "ground", "fog_base", "walls", "beams", "figure",
-         "fire", "stub", "props", "trees_near")
+ORDER = ("sky", "mountains", "forest_far", "forest_mid", "eyes", "bank", "ground", "fog_base", "holes", "walls", "jambs", "beams", "figure",
+         "fire", "sword", "stub", "props", "fore", "drift", "grass", "trees_near")
 R2 = np.random.default_rng(5)
 FLAKES = [dict(x=R2.uniform(0, AW), y=R2.uniform(-AH, AH), v=R2.uniform(14, 26) * d, d=d,
                s=1 if d < 1.2 else 2, ph=R2.uniform(0, 6))
@@ -65,7 +65,7 @@ def frame(t):
     glow(out, fx, FIRE[1] - 8, 95, hexc("8a3a16"), 0.45 + 0.1 * f)
     out[..., :3] = np.where(figm, keep, out[..., :3])
     if not (2.9 < t < 3.05 or t > 4.6):          # the eyes' faint glow follows the eyes
-        glow(out, 817 + pan * 0.4, 262, 14, hexc("5a6a48"), 0.5)
+        glow(out, 847 + pan * 0.4, 244, 14, hexc("5a6a48"), 0.5)
     for p in FLAKES:
         x = (p["x"] + pan * p["d"] - 6 * t * p["d"] + 3 * np.sin(t * 1.3 + p["ph"])) % AW
         y = (p["y"] + p["v"] * t) % (AH + 40) - 20

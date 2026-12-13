@@ -67,6 +67,7 @@ def mask_height(mask, soft=6.0, bulge=0.6):
 
 
 def normals(height, strength=4.0):
+    height = np.asarray(height, np.float32)
     gx = cv2.Sobel(height, cv2.CV_32F, 1, 0, ksize=3) * strength
     gy = cv2.Sobel(height, cv2.CV_32F, 0, 1, ksize=3) * strength
     n = np.dstack([-gx, -gy, np.ones_like(height)])

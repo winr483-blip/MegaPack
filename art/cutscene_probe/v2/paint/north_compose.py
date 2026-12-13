@@ -1,6 +1,8 @@
 """N1 plate: ruins, fire, figure, props, eyes; compose all layers.  python north_compose.py"""
 import numpy as np, cv2
 from north_plate import *
+from north_build import station, foreground, drifts
+from north_props import props_all, stump_and_sword, grass
 
 FIRE_PAL = ramp("7a2c18", "cf561c", "f39a2c", "ffd35a", "fff3c4")
 
@@ -41,7 +43,7 @@ def ruins():
 
 def figure():
     """Huddled traveller: a clean dark silhouette, warm rim toward the fire, snow on the shoulders."""
-    k = 1.05; FX, FB = 284, 402                                   # local sprite 56 px tall, hands near the fire
+    k = 1.05; FX, FB = 318, 405                                   # local sprite 56 px tall, hands near the fire
     P = lambda pts: np.int32([[FX + x * k, FB - 54 * k + y * k] for x, y in pts])
     m = np.zeros((AH, AW), np.uint8); f = np.zeros((AH, AW), np.uint8); hand = np.zeros((AH, AW), np.uint8)
     cv2.fillPoly(m, [P([(5, 54), (2, 44), (4, 31), (9, 21), (15, 12), (20, 5), (26, 1), (32, 2), (37, 7), (38, 14),
@@ -59,12 +61,12 @@ def figure():
         return M & ~sh
     folds = strokes(AH, AW, 55, angle=78, length=6, scale=2)       # cloak folds run down from the shoulders
     hgt = mask_height(M.astype(np.float32), 9, 0.6) + folds * 0.12
-    tot, warm = lights(normals(hgt, 6), cold=0.25, amb=0.06, fire_z=10, fire=0.85)
+    tot, warm = lights(normals(hgt, 6), cold=0.25, amb=0.06, fire_z=10, fire=0.6)
     col = paint(tot, FUR, folds, warm, FUR_WARM, rough=0.35)
-    rim = away(3, 0) | away(3, 2); col[rim] = FUR_WARM[3]
-    hot = away(1, 0) | away(1, 1); col[hot] = FUR_WARM[4]
+    rim = away(3, 0) | away(3, -2); col[rim] = FUR_WARM[2]
+    hot = away(1, 0) | away(1, -1); col[hot] = FUR_WARM[3]
     top = away(0, -1) | away(0, -2); col[top & ~hot] = SNOW[4]
-    col[(away(-1, 0) | away(0, 1)) & ~top] = FUR[0]                # cold side outline
+    col[away(-1, 0) & ~top] = FUR[0]                # cold side outline
     col[F] = hexc("4a2616"); col[F & away(2, 0) & ~away(0, -2)] = hexc("b06a3a")  # face deep in the hood, nose lit
     H_ = (hand > 0); col[H_] = hexc("9a5a32"); col[H_ & away(1, 0)] = hexc("e09a5a")  # hands held to the flame
     put(img, col, M.astype(np.float32))
@@ -111,7 +113,7 @@ def props():
     cv2.line(P, (672, 336), (698, 340), 1, 4)                      # arm still pointing down the road
     cv2.line(P, (674, 346), (660, 356), 1, 3)                      # arm hanging broken
     M = np.maximum(W_, P).astype(np.float32)
-    A = np.float32([[1.7, 0, 600 - 1.7 * 600], [0, 1.7, 390 - 1.7 * 390]]); A[:, 2] += (20, 30)
+    A = np.float32([[1.7, 0, 600 - 1.7 * 600], [0, 1.7, 390 - 1.7 * 390]]); A[:, 2] += (160, 14)
     M = cv2.warpAffine(M, A, (AW, AH), flags=cv2.INTER_NEAREST)
     hgt = cv2.GaussianBlur(M, (0, 0), 0.9) + noise(AH, AW, 2, 61, octaves=2) * 0.2 * M
     img, _ = lit_object(M, hgt, WOOD, WOOD_WARM, 62, angle=20, nstr=4, cold=0.45)
@@ -121,7 +123,7 @@ def props():
 
 def eyes():
     img = layer()
-    for x, y in ((812, 262), (822, 261)):                          # three times a man's height above the ground
+    for x, y in ((842, 244), (852, 243)):                          # three times a man's height above the ground
         img[y, x:x + 2, :3] = hexc("e8f0c8"); img[y, x:x + 2, 3] = 1
         for dx, dy in ((-1, 0), (2, 0), (0, 1), (1, 1)):
             img[y + dy, x + dx, :3] = hexc("7d8c62"); img[y + dy, x + dx, 3] = 1
@@ -155,31 +157,64 @@ def fog(y0, y1, amt, col, seed):
 
 
 def compose():
-    walls, stub, beams, foot_r = ruins()
+    walls, stub, beams, foot_r = station()
     fig, foot_f = figure()
     # the fire throws the figure's shadow up the wall behind it: it separates him from the lit stones
     fm = (fig[..., 3] > 0.5).astype(np.float32)
-    sh = cv2.warpAffine(fm, np.float32([[2.3, 0, FIRE[0] * (1 - 2.3)], [0, 2.3, 400 * (1 - 2.3)]]), (AW, AH))
+    sh = cv2.warpAffine(fm, np.float32([[1.6, 0, FIRE[0] * (1 - 1.6)], [0, 1.6, 404 * (1 - 1.6)]]), (AW, AH))
     sh = cv2.GaussianBlur(sh, (0, 0), 1.5)
     q = np.floor(np.clip(sh, 0, 1) * 3 + BAYER) / 3
     for lay in (walls, stub):
-        lay[..., :3] *= (1 - 0.6 * q)[..., None]
+        lay[..., :3] *= (1 - 0.45 * q)[..., None]
     shadow = footprint_shadow(np.maximum(foot_r, foot_f))
+    P_, F_ = props_all(), foreground()
+    sw = stump_and_sword()
+    sw[:, :400] = 0                                                              # only the sword, no stump
+    objs = np.zeros((AH, AW), np.float32)
+    for lay in (walls, stub, fig, P_, F_):
+        objs = np.maximum(objs, lay[..., 3])
+    occl = np.clip(cv2.GaussianBlur(np.roll(objs, 3, 0), (0, 0), 3.5) * 1.6, 0, 1) * (1 - objs)
     L = dict(sky=sky(), mountains=mountains(),
-             forest_far=forest(120, 50, 95, HY - 4, 8, HAZE_PINE, 0.45, 70),
-             forest_mid=forest(85, 100, 200, HY + 6, 14, PINE, 0.06, 71, warm=True),
-             fog_base=fog(270, 330, 0.7, hexc("1e2836"), 90), ground=ground(shadow), eyes=eyes(), walls=walls, beams=beams, figure=fig, fire=fire(),
-             stub=stub, props=props(),
+             forest_far=forest(110, 50, 110, HY - 2, 8, HAZE_PINE, 0.45, 70),
+             forest_mid=forest(80, 110, 220, HY + 6, 14, PINE, 0.06, 71, warm=True, avoid=(600, 700)),
+             fog_base=fog(270, 330, 0.7, hexc("1e2836"), 90), ground=ground(shadow, occl), eyes=eyes(), walls=walls, beams=beams, figure=fig, fire=fire(),
+             stub=stub, props=P_, fore=F_, sword=sw, grass=grass(161),
              trees_near=forest(2, 500, 560, AH + 40, 0, PINE, 0.0, 72, warm=True, xs=[10, 992]),
              snow=snowfall(80, 900, (1, 1, 1, 2)))
+    # snow banked against the forest edge: trunks sink into it instead of standing on a ruler line
+    bank = layer(); nz = noise(1, AW, 14, 171, octaves=3)[0]
+    for x in range(AW):
+        top = int(HY + 2 - nz[x] * 12)
+        for y in range(top, HY + 16):
+            k = (y - top) / max(1, HY + 16 - top)
+            bank[y, x, :3] = SNOW[3 if y == top else 2 if k < 0.5 else 1]; bank[y, x, 3] = 1
+    L["bank"] = bank
+    # openings in the wall look into the dark beyond, not onto a lit snow panel
+    holes = layer(); hm = np.zeros((AH, AW), bool)
+    hm[404 - 84:404 - 54, 262:292] = True; hm[404 - 66:404, 478:508] = True
+    yy_ = np.arange(AH)[:, None].astype(np.float32)
+    v = np.clip((yy_ - 330) / 70, 0, 1) * 0.5 + noise(AH, AW, 6, 181, octaves=2) * 0.25   # snow beyond, lit lower
+    lv = np.clip(np.floor(v * 5 + BAYER), 0, 4).astype(int)
+    holes[hm, :3] = SNOW[lv[hm]]; holes[hm, 3] = 1
+    door_floor = hm & (yy_ > 396)
+    holes[door_floor, :3] = SNOW[5]
+    jam = np.zeros((AH, AW), np.uint8)                                             # door jambs and lintel left standing
+    cv2.rectangle(jam, (476, 404 - 68), (479, 404), 1, -1); cv2.rectangle(jam, (507, 404 - 68), (510, 404), 1, -1)
+    cv2.rectangle(jam, (474, 404 - 70), (512, 404 - 66), 1, -1)
+    jf = jam.astype(np.float32)
+    jl, _ = lit_object(jf, cv2.GaussianBlur(jf, (0, 0), 0.8), WOOD, WOOD_WARM, 182, angle=90, nstr=4)
+    snowcap(jl, jf, 2, 183)
+    L["holes"] = holes; L["jambs"] = jl
+    L["drift"] = drifts([L[k][..., 3] for k in ("figure", "props", "fore")])
+    over(L["drift"], drifts([L[k][..., 3] for k in ("walls", "stub")], 98, big=18, scale=14))   # snow piled at the walls
     out = layer()
-    for k in ("sky", "mountains", "forest_far", "forest_mid", "eyes", "ground", "fog_base", "walls", "beams", "figure",
-              "fire", "stub", "props", "trees_near", "snow"):
+    for k in ("sky", "mountains", "forest_far", "forest_mid", "eyes", "bank", "ground", "fog_base", "holes", "walls", "jambs", "beams", "figure",
+              "fire", "sword", "stub", "props", "fore", "drift", "grass", "trees_near", "snow"):
         over(out, L[k])
     keep = out[..., :3].copy(); figm = L["figure"][..., 3:4] > 0.5
     glow(out, FIRE[0], FIRE[1] - 8, 95, hexc("8a3a16"), 0.5)
     out[..., :3] = np.where(figm, keep, out[..., :3])                # no checker glow over the figure
-    glow(out, 817, 262, 14, hexc("5a6a48"), 0.5)
+    glow(out, 847, 244, 14, hexc("5a6a48"), 0.5)
     yy = np.arange(AH)[:, None].astype(np.float32)
     out[..., :3] *= np.clip(1 - (yy - 420) / 120, 0.25, 1)[..., None]   # quiet bottom for subtitles
     return out, L

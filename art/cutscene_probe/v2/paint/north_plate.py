@@ -10,7 +10,7 @@ from shapes import ridge, pine2 as pine, stamp, stone_wall, rubble_wall, huddled
 OUT = Path(__file__).resolve().parent.parent / "out"
 HY = 292                      # horizon / vanishing line
 VPX = 640
-FIRE = (352, 396)
+FIRE = (392, 400)
 R = np.random.default_rng(11)
 
 SKY = ramp("05080d", "080c13", "0b111a", "101824", "16202e", "1d2a3b", "273649", "33445a")
@@ -18,8 +18,8 @@ MOUNT = ramp("0e151f", "141d29", "1b2634", "243243", "324257", "455872")
 HAZE_PINE = ramp("0c121b", "111925", "17212e", "22303f")
 PINE = ramp("05080a", "090e11", "0e1618", "152020", "1e2b29")
 PINE_WARM = ramp("120a07", "2a150c", "4a2614", "6e3a1c", "8e5228")
-SNOW = ramp("0a0e15", "0e131b", "131a24", "19212d", "212a38", "2c3747", "3c495c", "56667c")
-SNOW_WARM = ramp("140e0c", "22160f", "382214", "55301a", "7a4424", "a25c30", "c87a42", "e8a868")
+SNOW = ramp("18202d", "212b3b", "2c384b", "3a485e", "4c5c74", "62748c", "7c8ea6", "9aabbf", "bccbda", "d8e2ec")
+SNOW_WARM = ramp("2a1c16", "3e281c", "5a3822", "7c4c2c", "a06438", "c27e46", "dc9a5a", "eeb676", "f8cf98", "fde4bc")
 STONE = ramp("0c0c0e", "141416", "1d1c1f", "28262a", "35322f", "47413b")
 STONE_WARM = ramp("1a100c", "33190f", "552a16", "7a3e1e", "a2582a", "c8793a")
 WOOD = ramp("0b0807", "15100c", "211810", "2f2216", "3f2e1c")
@@ -105,33 +105,30 @@ def forest(count, hmin, hmax, ybase, spread, mat, haze, seed, avoid=None, warm=F
     return img
 
 
+def path_center(y):
+    """Trodden path from the bottom of the frame to the fire: x of its middle at row y."""
+    t = np.clip((AH - y) / (AH - FIRE[1] - 6), 0, 1)
+    return 470 - 80 * t + 18 * np.sin(t * 3.2)
+
+
 def ground_maps():
     yy, xx = np.mgrid[0:AH, 0:AW].astype(np.float32)
     d = np.maximum(yy - HY, 1.0)
     X = (xx - VPX) / d
     Z = 1 / d
     tex = noise(2048, 2048, 60, 31, octaves=4)
-    fine = noise(2048, 2048, 4, 32, octaves=2)
-    mx = (X * 600) % 2048; my = (Z * 150000) % 2048
-    h = cv2.remap(tex, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP) * 0.3
-    xc, hw = 0.25, 0.5
-    for s in (-0.3, 0.3):                                                             # wheel ruts
-        h -= np.exp(-((X - xc - s) / 0.05) ** 2) * 0.45
-    h += np.clip(np.abs(X - xc) - hw, 0, 0.6) * 0.5 * (0.6 + 0.4 * h)                # snow banks off the road
-    drift = cv2.remap(noise(1024, 1024, 160, 34, octaves=3), (X * 160) % 1024, (Z * 30000) % 1024, cv2.INTER_LINEAR,
+    h = cv2.remap(tex, (X * 600) % 2048, (Z * 150000) % 2048, cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP) * 0.25
+    drift = cv2.remap(noise(1024, 1024, 120, 34, octaves=3), (X * 220) % 1024, (Z * 40000) % 1024, cv2.INTER_LINEAR,
                       borderMode=cv2.BORDER_WRAP)
-    h += drift * 0.9                                                                  # long soft drifts
-    # footprints: from the road up to the ruins, none going back
-    r = np.random.default_rng(35)
-    dent = np.zeros((AH, AW), np.float32)
-    for i, t in enumerate(np.linspace(0, 1, 26)):
-        px = 600 - 250 * t + 20 * np.sin(t * 5) + (3 if i % 2 else -3) * (1.2 - t)
-        py = 512 - 108 * t ** 0.9
-        sc = (py - HY) / 220
-        e = np.exp(-(((xx - px) / (3.6 * sc + 0.7)) ** 2 + ((yy - py) / (1.6 * sc + 0.5)) ** 2))
-        h -= e * 0.6; dent = np.maximum(dent, e)
+    h += drift * 0.7                                                                  # soft snow mounds
+    # the path: trodden down to the mud, ragged edges, a few snow islands left in it
+    pc = path_center(yy)
+    w = np.clip(3 + (yy - FIRE[1]) * 0.22, 3, 40)
+    edge = noise(AH, AW, 5, 36, octaves=2)
+    path = ((np.abs(xx - pc) < w * (0.75 + 0.5 * edge)) & (yy > FIRE[1] + 4)).astype(np.float32)
+    h -= cv2.GaussianBlur(path, (0, 0), 2.0) * 0.6
     h = h * np.clip(d / 40, 0.15, 1)                                                  # flatten toward the horizon
-    return h, X, (yy > HY).astype(np.float32), dent
+    return h, X, (yy > HY).astype(np.float32), path
 
 
 def footprint_shadow(foot):
@@ -145,13 +142,24 @@ def footprint_shadow(foot):
     return cv2.GaussianBlur(sh, (0, 0), 1.2)
 
 
-def ground(shadow):
-    h, X, m, dent = ground_maps()
-    n = normals(cv2.GaussianBlur(h, (0, 0), 1.2), 2)
-    tot, warm = lights(n, shadow=shadow, cold=0.28, amb=0.1, fire_z=45)
-    tot = tot * (1 - 0.55 * np.clip(dent * 1.5, 0, 1))
+MUD = ramp("0d0908", "17100c", "221811", "2f2117", "3d2c1f", "4d3a2a")
+MUD_WARM = ramp("1a0e08", "33190d", "552a14", "7a4020", "a0582c", "c47a42")
+
+
+def ground(shadow, occl=None):
+    h, X, m, path = ground_maps()
+    n = normals(cv2.GaussianBlur(h, (0, 0), 2.0), 3)
+    tot, warm = lights(n, shadow=shadow, cold_dir=(0.25, -0.55, 0.8), cold=0.42, amb=0.3, fire_z=45)
+    yy = np.arange(AH)[:, None].astype(np.float32)
+    tot = tot * np.clip((yy - HY) / 70, 0.45, 1)                                      # forest shade on the far snow
+    if occl is not None:
+        tot = tot * (1 - 0.5 * occl)                                                  # contact shadows, blue
     st = cv2.GaussianBlur(noise(AH, AW, 3, 33, octaves=2), (0, 0), 0.7) - 0.5
-    col = paint(np.clip(tot + (BAYER - 0.5) * 0.12, 0, 1), SNOW, st, warm, SNOW_WARM, rough=0.5)
+    col = paint(np.clip(tot + (BAYER - 0.5) * 0.08, 0, 1), SNOW, st, warm, SNOW_WARM, rough=0.45)
+    isl = noise(AH, AW, 3, 37, octaves=2) > 0.72                                       # snow islands in the mud
+    P = (path > 0.5) & ~isl
+    mcol = paint(np.clip(tot * 0.8 + st * 0.15, 0, 1), MUD, st, warm, MUD_WARM, rough=0.6)
+    col[P] = mcol[P]
     img = layer(); put(img, col, m)
     return img
 
@@ -184,5 +192,7 @@ def snowcap(img, mask, depth=2, seed=0):
     for k in range(1, depth + 1):
         sh = np.zeros_like(top); sh[k:] = top[:-k]
         cap |= sh & (m > 0) & (r > 0.25 * k)
-    col = SNOW[4] * (1 - (r[..., None] > 0.6)) + SNOW[5] * (r[..., None] > 0.6)
+    col = SNOW[7] * (1 - (r[..., None] > 0.6)) + SNOW[8] * (r[..., None] > 0.6)
+    below = np.zeros_like(cap); below[:-1] = cap[1:]
+    col = np.where((cap & ~below)[..., None], SNOW[5], col)                         # cap's shaded underside
     img[cap, :3] = col[cap]
