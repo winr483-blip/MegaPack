@@ -20,10 +20,8 @@ SKIN = [np.array(c, np.uint8) for c in [(14, 6, 10), (30, 10, 16), (50, 16, 20),
 
 # hand-placed silhouettes. Each part: points, spine (for the form light), lit side sign, tone range
 PARTS = [
-    ('wing_far', [(176, 40), (190, 18), (214, 6), (238, 2), (232, 12), (244, 20), (226, 26), (232, 40), (212, 40), (200, 52)],
-     None, 0, (1, 2)),
-    ('wing', [(140, 58), (150, 36), (166, 18), (188, 6), (214, 2), (236, 0), (230, 14), (252, 18), (262, 30), (244, 32), (254, 46),
-              (262, 62), (240, 58), (234, 72), (220, 66), (206, 76), (196, 64), (176, 70), (160, 66)], None, 0, (1, 5)),
+    ('wing_back', [(174, 62), (184, 40), (200, 22), (222, 10), (248, 6), (270, 4), (264, 18), (286, 22), (296, 34), (278, 36), (288, 50),
+              (296, 66), (274, 62), (268, 76), (254, 70), (240, 80), (230, 68), (210, 74), (194, 70)], None, 0, (1, 3)),
     ('far_fore', [(150, 116), (166, 118), (168, 134), (160, 152), (158, 168), (166, 178), (162, 182), (144, 182), (146, 170),
                   (148, 150), (152, 134)], [(158, 118), (156, 150), (154, 180)], 1, (1, 3)),
     ('far_hind', [(236, 112), (256, 110), (266, 128), (262, 146), (272, 168), (278, 180), (256, 182), (256, 170), (248, 150),
@@ -38,15 +36,28 @@ PARTS = [
     ('hind', [(206, 84), (226, 78), (246, 84), (256, 100), (254, 120), (244, 136), (236, 146), (242, 164), (252, 176),
               (256, 182), (226, 182), (226, 174), (232, 166), (224, 150), (212, 132), (202, 112)],
      [(226, 86), (232, 124), (234, 150), (240, 178)], 1, (2, 7)),
+    ('wing', [(132, 70), (138, 44), (150, 24), (166, 10), (182, 4), (228, 0), (222, 14), (248, 20), (232, 34), (246, 48),
+              (226, 50), (222, 64), (198, 58), (174, 64), (152, 72)], None, 0, (2, 5)),
     ('fore', [(112, 90), (120, 80), (136, 78), (148, 88), (150, 116), (142, 134), (134, 150), (132, 166), (138, 176), (140, 182), (110, 182),
               (112, 174), (118, 166), (120, 148), (124, 132), (118, 114)], [(132, 94), (134, 132), (126, 178)], 1, (2, 7)),
 ]
-WING_BONES = [[(146, 60), (158, 30), (180, 12), (214, 2)], [(214, 2), (236, 0)], [(214, 2), (252, 18)], [(214, 2), (262, 30), (262, 62)],
-              [(214, 2), (234, 72)], [(214, 2), (206, 76)]]
+WING_BONES_FAR = [(lambda L: [[(x + 34, y + 4) for x, y in b] for b in L])([[(146, 60), (158, 30), (180, 12), (214, 2)], [(214, 2), (236, 0)], [(214, 2), (252, 18)], [(214, 2), (262, 30), (262, 62)],
+              [(214, 2), (234, 72)], [(214, 2), (206, 76)]])][0]
+WING_BONES = [[(136, 64), (150, 26), (182, 6)], [(182, 6), (228, 2)], [(182, 6), (246, 22)], [(182, 6), (244, 48)],
+              [(182, 6), (220, 62)]]
 CREASES = [[(132, 58), (138, 78), (136, 96)], [(206, 92), (218, 108), (226, 126)], [(150, 104), (166, 112), (190, 114)]]
 
 
+def chaikin(pts, n=3):
+    p = np.array(pts, float)
+    for _ in range(n):
+        q = np.roll(p, -1, 0)
+        p = np.stack([0.75 * p + 0.25 * q, 0.25 * p + 0.75 * q], 1).reshape(-1, 2)
+    return [tuple(v) for v in p]
+
+
 def poly_mask(pts):
+    pts = chaikin(pts)
     im = Image.new('L', (CW, CH), 0)
     ImageDraw.Draw(im).polygon([tuple(p) for p in pts], fill=1)
     return np.array(im, bool)
@@ -115,11 +126,13 @@ def spike(img, x, y, h, lean=1):
 
 
 def claws(img, x, y, n=3):
+    """three toes on the front of the foot, each claw hooking forward and down to the ground"""
     for i in range(n):
-        cx = x - i * 6
-        put(img, y - 2, cx, '0jH0')
-        put(img, y - 1, cx - 1, '0jHh0')
-        put(img, y, cx - 2, '00Hh00')
+        cx = x + i * 6
+        put(img, y - 3, cx + 1, '000')
+        put(img, y - 2, cx - 1, '0jjH0')
+        put(img, y - 1, cx - 3, '0jjHh0')
+        put(img, y, cx - 4, '00hh0')
 
 
 def scales(img, m, every=7, rows=5, lo_y=0, hi_y=CH):
@@ -174,12 +187,17 @@ def main():
     img[GROUND:] = TONE[1]
     img[GROUND] = TONE[3]
     for name, pts, spine, sign, (lo, hi) in PARTS:
+        if name == 'wing':                                  # back spikes go under the near wing
+            for x, y, h in ((108, 30, 5), (118, 34, 6), (127, 44, 6), (134, 58, 6), (146, 47, 7), (160, 46, 8), (174, 47, 8), (188, 50, 8), (202, 55, 7), (216, 60, 7), (230, 66, 6), (250, 76, 6), (266, 80, 6), (280, 88, 5),
+                            (292, 98, 5), (302, 112, 4), (306, 128, 4)):
+                spike(img, x, y, h)
         m = poly_mask(pts)
-        if name.startswith('wing'):
+        if name.startswith('wing') and name != 'wing_far':
             from scipy.ndimage import distance_transform_edt
             bm = np.zeros((CH, CW), bool)
             tmp = img.copy()
-            for bpts in WING_BONES:
+            WB = WING_BONES if name == 'wing' else WING_BONES_FAR
+            for bpts in WB:
                 bones(tmp, bpts, 1)
             bm = np.any(tmp != img, axis=2)
             d = distance_transform_edt(~bm)
@@ -190,10 +208,9 @@ def main():
             low = m & ~np.roll(m, -1, 0)
             img[low] = SKIN[6]
             img[m & ~binary_erosion(m) & ~low] = TONE[0]
-            for bpts in (WING_BONES if name == 'wing' else []):
-                bones(img, bpts, 2 if bpts is WING_BONES[0] else 1)
-            if name == 'wing':
-                spike(img, 214, 1, 5)
+            for bpts in WB:
+                bones(img, bpts, 2 if bpts is WB[0] else 1)
+            spike(img, WB[0][-1][0], WB[0][-1][1] - 1, 5)
             continue
         plates_every = {'neck': 5, 'tail': 6, 'body': 7}.get(name, 0)
         if name == 'body':
@@ -214,10 +231,7 @@ def main():
                     x, y = int(x0 + (x1 - x0) * t), int(y0 + (y1 - y0) * t)
                     if m[y, x] and name in ('body', 'neck', 'hind'):
                         img[y, x] = (img[y, x] * 0.6).astype(np.uint8)
-    for x, y, h in ((108, 30, 5), (118, 34, 6), (127, 44, 6), (134, 58, 6), (146, 47, 7), (160, 46, 8), (174, 47, 8), (188, 50, 8), (202, 55, 7), (216, 60, 7), (230, 66, 6), (250, 76, 6), (266, 80, 6), (280, 88, 5),
-                    (292, 98, 5), (302, 112, 4), (306, 128, 4)):
-        spike(img, x, y, h)
-    for x, y in ((136, 181), (162, 181), (252, 181), (274, 181)):
+    for x, y in ((112, 181), (146, 181), (229, 181), (259, 181)):
         claws(img, x, y)
     spike(img, 148, 102, 5)
     spike(img, 250, 104, 5)
