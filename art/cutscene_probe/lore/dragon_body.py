@@ -8,6 +8,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import binary_erosion
 import dragon_head as D
+import dragon_detail as DD
+from scipy.ndimage import distance_transform_edt
 
 CW, CH = 320, 196
 GROUND = 182
@@ -45,7 +47,7 @@ WING_BONES_FAR = [(lambda L: [[(x + 34, y + 4) for x, y in b] for b in L])([[(14
               [(214, 2), (234, 72)], [(214, 2), (206, 76)]])][0]
 WING_BONES = [[(136, 64), (150, 26), (182, 6)], [(182, 6), (228, 2)], [(182, 6), (246, 22)], [(182, 6), (244, 48)],
               [(182, 6), (220, 62)]]
-CREASES = [[(132, 58), (138, 78), (136, 96)], [(206, 92), (218, 108), (226, 126)], [(150, 104), (166, 112), (190, 114)]]
+CREASES = []
 
 
 def chaikin(pts, n=3):
@@ -105,8 +107,6 @@ def shade(img, m, lo, hi, ramp=TONE, spine=None, sign=1, plates_every=0, gamma=1
         band = m & (v > 0.72)
         seam = band & (np.floor(U) % plates_every == 0)
         img[seam] = TONE[max(hi - 2, 1)]
-    edge = m & ~binary_erosion(m)
-    img[edge] = TONE[0]
 
 
 def put(img, y, x, s):
@@ -186,6 +186,9 @@ def main():
     img[:] = (np.array([10, 6, 10]) + v[..., None] ** 1.5 * np.array([110, 40, 22])).astype(np.uint8)
     img[GROUND:] = TONE[1]
     img[GROUND] = TONE[3]
+    bg = img.copy()
+    drawn = np.zeros((CH, CW), bool)
+    MASK = {}
     for name, pts, spine, sign, (lo, hi) in PARTS:
         if name == 'wing':                                  # back spikes go under the near wing
             for x, y, h in ((108, 30, 5), (118, 34, 6), (127, 44, 6), (134, 58, 6), (146, 47, 7), (160, 46, 8), (174, 47, 8), (188, 50, 8), (202, 55, 7), (216, 60, 7), (230, 66, 6), (250, 76, 6), (266, 80, 6), (280, 88, 5),
@@ -210,7 +213,17 @@ def main():
             img[m & ~binary_erosion(m) & ~low] = TONE[0]
             for bpts in WB:
                 bones(img, bpts, 2 if bpts is WB[0] else 1)
-            spike(img, WB[0][-1][0], WB[0][-1][1] - 1, 5)
+            wx, wy = WB[0][-1]
+            if name == 'wing':
+                DD.veins(img, m, (wx, wy), [(236, 10), (238, 34), (232, 52), (208, 58)], SKIN[2])
+                DD.tears(img, m, bg, [(238, 44, 2.5), (214, 56, 2.0), (247, 26, 1.6)])
+                for bpts in WB:
+                    bones(img, bpts, 2 if bpts is WB[0] else 1)
+            else:
+                DD.tears(img, m, bg, [(276, 60, 2.5), (290, 40, 1.8)])
+            DD.thumb_claw(img, wx - 1, wy + 2, P)
+            drawn |= m
+            MASK[name] = m
             continue
         plates_every = {'neck': 5, 'tail': 6, 'body': 7}.get(name, 0)
         if name == 'body':
@@ -222,9 +235,25 @@ def main():
             top_row = sel & ~np.roll(sel, 1, 0)
             img[top_row] = TONE[5]
             img[sel & ((XX - YY // 4) % 8 == 0)] = TONE[4]
-            img[m & ~binary_erosion(m)] = TONE[0]
+            spine, sign = [(112, 84), (160, 74), (210, 80), (250, 96)], -1
+            plate_band = sel
         else:
             shade(img, m, lo, hi, spine=spine, sign=sign, plates_every=plates_every)
+            plate_band = np.zeros_like(m)
+        U, V = along(spine)
+        half = np.abs(V) + distance_transform_edt(m)
+        big = name in ('body', 'tail', 'neck')
+        DD.scales(img, m & ~plate_band, U, V, half, TONE, lit_sign=sign, step=(8, 5) if big else (6, 4),
+                  skip_lit=0.55, seed=len(name))
+        Um = np.where(m, U, np.nan)
+        root = None
+        if name in ('fore', 'hind', 'far_fore', 'far_hind', 'tail'):
+            root = m & (U < 12)
+        elif name == 'neck':
+            root = m & (U > np.nanmax(Um) - 16)
+        DD.soft_edge(img, m, drawn, TONE, root)
+        drawn |= m
+        MASK[name] = m
         for c in CREASES:
             for (x0, y0), (x1, y1) in zip(c[:-1], c[1:]):
                 for t in np.linspace(0, 1, 40):
@@ -235,6 +264,10 @@ def main():
         claws(img, x, y)
     spike(img, 148, 102, 5)
     spike(img, 250, 104, 5)
+    for sc in ([(104, 60), (110, 66), (118, 69)], [(150, 92), (158, 95), (164, 95)], [(228, 100), (233, 108)]):
+        DD.scar(img, sc, TONE)
+    DD.tail_blade(img, 246, 171, P)
+    DD.spear(img, (188, 104), (252, 22), MASK['body'] & ~MASK['wing'])
     spr = D.sprite()
     for y, x, st in HEAD_EXTRA:
         for i, ch in enumerate(st):
